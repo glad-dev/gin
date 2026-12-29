@@ -17,14 +17,14 @@ var issueTitleStyle = lipgloss.NewStyle().Bold(true).Underline(true)
 
 // PrettyPrintIssue renders the passed discussion as markdown.
 func PrettyPrintIssue(details *discussion.Details, width int, height int) string {
-	_, w := style.Comment.GetFrameSize()
-	availableWidth := width - w
-
-	style.Comment.Width(width - style.Comment.GetHorizontalFrameSize())
-	style.Discussion.Width(availableWidth - style.Comment.GetHorizontalFrameSize() - style.Discussion.GetHorizontalFrameSize())
+	// Lip Gloss includes padding in Width, while Markdown only gets the text area.
+	commentWidth := max(1, width-style.Comment.GetHorizontalFrameSize())
+	replyWidth := max(1, commentWidth-style.Discussion.GetHorizontalFrameSize())
+	commentStyle := style.Comment.Width(commentWidth + style.Comment.GetHorizontalPadding())
+	replyStyle := style.Discussion.Width(replyWidth + style.Discussion.GetHorizontalPadding())
 
 	markdownOptions := []glamour.TermRendererOption{
-		glamour.WithWordWrap(style.Comment.GetWidth() - 2),
+		glamour.WithWordWrap(commentWidth),
 		glamour.WithAutoStyle(),
 		glamour.WithEmoji(),
 		glamour.WithBaseURL(details.BaseURL.String()),
@@ -41,7 +41,7 @@ func PrettyPrintIssue(details *discussion.Details, width int, height int) string
 	defer markdownOuter.Close()
 
 	// Update the word wrap length
-	markdownOptions[0] = glamour.WithWordWrap(style.Discussion.GetWidth() - 2)
+	markdownOptions[0] = glamour.WithWordWrap(replyWidth)
 	markdownInner, err := glamour.NewTermRenderer(
 		markdownOptions...,
 	)
@@ -65,7 +65,7 @@ func PrettyPrintIssue(details *discussion.Details, width int, height int) string
 	}
 
 	// Issue details
-	out := style.Comment.Render(fmt.Sprintf(
+	out := commentStyle.Render(fmt.Sprintf(
 		"%s\nCreated by %s on %s\n%s%s%s\n%s",
 		getTitle(details, width),
 		details.Author.String(),
@@ -115,7 +115,7 @@ func PrettyPrintIssue(details *discussion.Details, width int, height int) string
 				)
 			}
 
-			currentDiscussion += style.Discussion.Render(fmt.Sprintf(
+			currentDiscussion += replyStyle.Render(fmt.Sprintf(
 				"Created by %s on %s\n%s\n%s",
 				innerComment.Author.String(),
 				innerComment.CreatedAt.Format("2006-01-02 15:04"),
@@ -128,7 +128,7 @@ func PrettyPrintIssue(details *discussion.Details, width int, height int) string
 			}
 		}
 
-		out += style.Comment.Render(currentDiscussion) + "\n"
+		out += commentStyle.Render(currentDiscussion) + "\n"
 	}
 
 	return lipgloss.Place(
